@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Apex</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;background:#060b12}canvas,video{display:block;outline:0;touch-action:manipulation;user-select:none;width:100%;height:100dvh;background:#060b12}
+@media(max-aspect-ratio:4/5){canvas,video{position:fixed;top:50%;left:50%;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(-90deg)}}
+</style>
+</head>
+<body><canvas aria-label="Wankel rotary engine in motion. Cyan intake, violet compression, twin ignition sparks, orange expansion and grey exhaust."></canvas>
+<script>
+"use strict";
+const canvas=document.querySelector('canvas');
+const gl=canvas.getContext('webgl2',{antialias:false,depth:false,stencil:false,alpha:false,powerPreference:"high-performance",preserveDrawingBuffer:location.search.includes('frame')});
+const art={"metal": "uniform sampler2D caseN, caseC, rotorN, rotorC, hubN,hubC, keyN,keyC;\nuniform sampler2D combustion,shine1,shine2,shine3;\nfloat strip(float d,float width,float softness){return 1.-S(width-softness,width+softness,abs(d));}\nvec3 studio(vec2 p,vec3 n,float gloss){\n // Reflection of studio diffusion panels.\n vec3 v=normalize(vec3(p*.145,1.));\n vec3 r=reflect(-v,n);\n vec2 u=r.xy+vec2(.542,.565)*p;\n float k=gloss*.76;\n float l=u.y*.74+u.x*.84;\n float j=u.y*.93-u.x*.48;\n vec3 window=vec3(.026,.033,.047)+vec3(.067,.074,.084)*(.5+.5*r.z);\n window+=vec3(.85,.966,1.13)*(.72+.79*sat(-l))*strip(l+.59,.195,k*1.56);\n window+=vec3(.67,.79,1.)*.82*strip(j+.54,.04,k*.73);\n window+=vec3(.66,.79,.92)*.36*strip(l-.534,.19,k*1.16);\n window+=vec3(1.,.91,.766)*.36*strip(j-.56,.135,k*1.12);\n window*=1.-.729*strip(l-.115,.14,k*.84);\n window*=1.-.724*strip(j-.245,.11,k*.72);\n window+=vec3(.75,.89,1.16)*.8*strip(u.x-.818,.042,k*.78);\n window+=vec3(1.12,1.074,.979)*.42*strip(u.x+.86,.036,k*.72);\n vec2 z=r.xy+.082*p;\n float f=z.x*.665+z.y*.748;\n vec3 env=vec3(.024,.029,.037);\n env+=vec3(1.25,1.354,1.51)*(1.96+1.2*sat(-z.y))*strip(f+.91,.191,k*1.08);\n env+=vec3(.94,1.02,1.19)*1.27*strip(z.y-.782,.106,k*.73);\n env+=vec3(.96,.916,.761)*.54*strip(z.y-z.x*.33-.343,.08,k*.78);\n env+=vec3(.69,.822,1.11)*.96*strip(f-.26,.112,k*.91);\n env+=vec3(.7,.84,1.)*.65*strip(f+.263,.051,k*.55);\n env+=vec3(1.,1.03,1.09)*1.78*strip(z.x-.949,.056,k*.66);\n env*=.53+.49*sat(-z.y);\n // Microfacet highlights fall into shadow on the steep sides of a machining cut.\n env*=.138+.862*S(-.7,.24,r.z);\n env+=vec3(.019,.026,.039)*(.59+.46*n.z);\n return mix(env,window,S(.52,.968,r.z))*(1.33-1.46*gloss);\n}\nvec3 metal(vec2 p,vec4 info,vec4 surf,float theta,vec2 tex){\n vec2 xy=rot(info.xy,theta);\n vec3 n=vec3(xy,sqrt(max(.001,1.-dot(xy,xy))));\n float rough=surf.w;\n vec3 albedo=surf.rgb*surf.rgb;\n vec3 refl=studio(p,n,rough);\n float diff=max(.0,dot(normalize(vec3(-.5,-.82,.58)),n));\n vec3 col=albedo*(refl+.051*diff+.005);\n if(rough>.72){\n   col=albedo*(.123+diff*.89+.56*pow(max(0.,dot(n,normalize(vec3(0.,-.48,1.)))),57.));\n }\n vec2 iw=1./span;\n vec3 edge=texture(shine1,tex+xy*iw*.024).rgb;\n vec3 close=texture(shine2,tex+xy*iw*.060).rgb;\n vec3 far=texture(shine3,tex+xy*iw*.185).rgb;\n float flare=1.-n.z;\n vec3 bounce=far*.315+close*.422+edge*.382;\n col+=((.29+albedo)*bounce)*(.41+flare*6.72);\n float a=cycle(3.*turn+PI);\n float flash=exp(-sq(6.27*(a+.298)))+.936*exp(-sq(6.16*(a+.091)));\n vec3 spark=vec3(.865,.0,-.054);\n vec3 beam=spark-vec3(p,0.);\n float reflected=pow(max(dot(normalize(beam),n),0.),1.45);\n col+=albedo*vec3(.46,.754,1.53)*min(flash,1.16)*(.087+reflected*1.44)/(.135+dot(beam,beam));\n float relight=exp(-sq((a-.72)*1.51));\n vec2 heat=vec2(.716,.356)-p;\n col+=albedo*vec3(1.36,.304,.024)*relight*(.034+.52*max(0.,dot(normalize(heat),xy)))/(.166+dot(heat,heat));\n col=mix(col,col*vec3(.79,.859,1.),.38);\n return col*info.z;\n}\nvec3 backdrop(vec2 p,float d){\n float k=length((p+vec2(.73,.89))*vec2(.62,.92));\n vec3 col=vec3(.0035,.007,.0129)*(.139+1.19*exp(-k*k*.51));\n col+=vec3(.001,.0015,.0023)+vec3(.0011,.0014,.00165)*rn(p*1.75);\n return col*(.19+.81*S(.024,.34,d));\n}\nvoid main(){\n vec2 p=(uv-.5)*span+mid;\n vec2 htc=p/CASE+.5;\n vec4 body=texture(caseN,htc);\n float hw=body.w;\n bool inb=all(lessThan(abs(htc-.5),vec2(.5)));\n if(!inb)hw=length(vec2(max(hw,0.),length(max(abs(p)-.5*CASE,0.))));\n float aa=span.y/dim.y;\n vec2 c=-E*dir(3.*turn);\n vec2 m=p-c, l=rot(m,-turn),rt=l/ROT+.5;\n float rr=length(m);\n vec3 gas=texture(combustion,uv).rgb;\n vec3 col=vec3(0.);\n float rad=length(p);\n if(rr<1.016){\n   vec4 rInfo=texture(rotorN,rt);\n   if(rr<.479){\n     // The eccentric journal behind the mesh.\n     float dint=rInfo.w;\n     float facing=dot(normalize(m),vec2(-.782,-.623));\n     float band=.5+.5*sin(13.*rr-1.9*facing);\n     float cut=.74+.26*rn(vec2(17.*l.y,rr*489.));\n     float steel=(.058+.119*sq(facing)+.257*sq(sq(facing)))*cut*(.45+.55*band);\n     col=vec3(.14,.168,.221)*steel;\n     float race=S(.335,.338,rr)*(1.-S(.368,.373,rr));\n     float ridges=strip(rr-.35,.0017,.0014)+strip(rr-.322,.0013,.0014);\n     col+=vec3(.231,.266,.326)*steel*race;\n     col+=vec3(.26,.283,.342)*ridges*(.19+.76*sq(facing));\n     col*=1.-.8*strip(rr-.381,.006,.002);\n     col*=1.-.85*strip(rr-.331,.004,.0018);\n     col*=.16+.84*S(.01,.078,dint);\n     vec2 shift=vec2(.006,.016)-p*.017;\n     vec2 ht=p/HUB+.5;\n     vec2 rt2=rt-rot(shift,-turn)/ROT;\n     vec4 sideR=texture(rotorN,rt2);\n     float shadow=texture(rotorN,rt-rot(shift*2.4,-turn)/ROT).w;\n     col*=.27+.73*S(-.008,.021,shadow);\n     float depth=1.-S(-aa,aa,sideR.w);\n     float gleam=.29+.58*sat(-p.x+.42)+.31*abs(dot(rot(sideR.xy,turn),vec2(-.9,-.38)));\n     vec3 under=vec3(.081,.092,.108)*gleam*(.44+.56*sat(1.-69.*dint));\n     col=mix(col,under,depth);\n\n     if(rad<.33){\n       vec4 hub=texture(hubN,ht);\n       vec4 sideH=texture(hubN,ht-shift/HUB);\n       col*=.17+.83*S(.009,.059,hub.w);\n       col*=.33+.67*S(-.006,.018,texture(hubN,ht-shift*2.1/HUB).w);\n       col=mix(col,vec3(.146,.064,.013)*(.37+.41*gleam)*(1.-.57*sat(hub.w*74.)),1.-S(-aa*.66,aa*.66,sideH.w));\n       if(hub.w<aa){\n         vec3 hc=metal(p,hub,texture(hubC,ht),.0,uv);\n         hc*=1.06+.47*sq(dot(normalize(p),vec2(.88,.475)));\n         col=mix(col,hc,1.-S(-aa*.62,aa*.62,hub.w));\n       }\n       if(rad<.138){\n          vec2 kt=rot(p,-3.*turn)/KEY+.5;\n          vec4 key=texture(keyN,kt);\n          if(key.w<aa){\n             vec3 kc=metal(p,key,texture(keyC,kt),3.*turn,uv);\n             col=mix(col,kc,1.-S(-aa*.62,aa*.62,key.w));\n          }\n       }\n     }\n   }else col=gas;\n   if(rInfo.w<aa){\n      vec3 rc=metal(p,rInfo,texture(rotorC,rt),turn,uv);\n      col=mix(col,rc,1.-S(-aa*.63,aa*.63,rInfo.w));\n   }\n }else col=gas;\n if(rad>1.05||abs(p.x)>.86){\n   vec2 sideCoord=(p-vec2(.016,.048))/(CASE*1.012)+.5;\n   float side=texture(caseN,sideCoord).w;\n   if(max(abs(sideCoord.x-.5),abs(sideCoord.y-.5))>.5)side=1.;\n   float kSide=(1.-S(-.002,.002,side))*(1.-S(1.14,1.34,abs(p.x)));\n   kSide*=S(.91,1.1,length(p/vec2(.95,1.259)));\n   vec2 diff=vec2(texture(caseN,sideCoord+vec2(.001,0)).w-side,texture(caseN,sideCoord+vec2(0,.0015)).w-side);\n   vec2 N=normalize(diff+vec2(.000001));\n   float light=.12+.6*sq(N.x+.093)+.32*smoothstep(.10,.82,-N.x);\n   light+=1.7*strip(N.x+.37,.058,.046);\n   light+=.78*strip(N.x-.72,.091,.062);\n   light*=.73+.26*cos(8.12*p.x);\n   float rim=.26+.52*S(.003,.017,hw)+.58*strip(side+.006,.002,.002);\n   rim*=1.-.81*strip(side+.017,.003,.002);\n   col+=vec3(.042,.054,.073)*rim*kSide*light;\n\n   if(!inb||abs(p.y)>1.167||abs(p.x)>.933||rad>1.185){\n     col+=backdrop(p,hw)*S(.91,1.12,length(p/vec2(.96,1.22)))*(1.-.89*kSide);\n   }\n }\n if(hw<aa && inb){\n    vec3 bc=metal(p,body,texture(caseC,htc),0.,uv);\n    float cold=.9+.1*clamp(-p.x-p.y,-1.,1.);\n    float jacket=S(1.01,1.17,length(p/vec2(.882,1.13)));\n    bc*=mix(1.,.77*cold,jacket);\n    if(p.x>1.21)bc*=vec3(.88,.91,1.)*(1.-.248*S(1.39,2.,p.x));\n    if(p.x< -1.16){\n      float rim=abs(abs(p.y)-portAxis(-p.x))-portRadius(-p.x);\n      float charging=flowLight(passage(inletFlow,inletWave,inletWake,-p.x).y);\n      float clearing=passage(outletFlow,outletWave,outletWake,-p.x).y;\n      vec3 heat=p.y<0.?vec3(.002,.15,.29)*(.124+.876*charging):\n                vec3(.318,.073,.006)*(.19+.71*flowLight(clearing)+.66*S(.325,.7,clearing));\n      bc=bc*.86+heat*exp(-max(0.,rim)*36.)*.42;\n    }\n    col=mix(col,bc,1.-S(-aa*.61,aa*.61,hw));\n }\n result=vec4(col,1.);\n}\n", "down": "uniform sampler2D src;\nvoid main(){\n vec2 d=1./dim;\n vec3 c=texture(src,uv).rgb*4.;\n c+=(texture(src,uv+vec2(1,1)*d).rgb+texture(src,uv+vec2(1,-1)*d).rgb+\n     texture(src,uv+vec2(-1,-1)*d).rgb+texture(src,uv+vec2(-1,1)*d).rgb)*.5;\n c+=texture(src,uv+vec2(.68,0)*d).rgb+texture(src,uv-vec2(.68,0)*d).rgb+\n    texture(src,uv+vec2(0,.68)*d).rgb+texture(src,uv-vec2(0,.68)*d).rgb;\n result=vec4(c*.1,1.);\n}\n", "gas": "uniform sampler2D caseN, rotorN;\nconst vec3 LIT=vec3(.001,.402,.92);\nconst vec3 VIO=vec3(.238,.041,1.19);\nconst vec3 EMBER=vec3(1.,.138,.009);\nvec2 noise2(vec3 p){\n vec3 i=floor(p),f=fract(p);\n f=f*f*(3.-2.*f);\n vec2 a=i.xy+vec2(37,17)*i.z+f.xy;\n vec4 v=textureLod(noiseTex,(a+.5)/256.,0.);\n return mix(v.xz,v.yw,f.z);\n}\nfloat noise(vec3 p){return noise2(p).x;}\nvec2 swirl(vec2 p,vec2 c,float r,float k){\n vec2 q=(p-c)/r;float d=dot(q,q);\n return c+rot(p-c,k*exp(-d*1.18));\n}\nvec2 turbulence(vec2 p,float z){\n vec3 w=vec3(p,z);\n vec2 a=noise2(w)-.5;\n vec2 b=noise2(w*2.+vec3(1.55*a,-z*1.42))-.5;\n vec2 v=p+1.36*a+.66*b;\n vec2 c=noise2(vec3(v*3.,z*1.5))-.5;\n v+=c*.24;\n return v;\n}\nvec4 structure(vec2 v,float z){\n vec2 n=noise2(vec3(v,z));\n vec2 f=noise2(vec3(v*2.,z*1.72));\n vec2 g=noise2(vec3(v*4.,z*2.06));\n vec2 h=noise2(vec3(v*8.,z*2.88));\n vec2 k=noise2(vec3(v*16.,z*3.47));\n vec2 cloud=.518*n+.249*f+.139*g+.064*h+.03*k;\n float vein=.51-abs(cloud.y-.483);\n float fold=.61-abs(cloud.x-.53);\n return vec4(cloud,S(.394,.514,vein),S(.512,.619,fold));\n}\nvec3 spectre(float x){\n x=max(0.,x);\n float v=x*x;\n return vec3(3.45*v+.17*x,1.49*v*v+.048*v,.53*pow(x,8.)+.0029*v);\n}\nvec3 air(float d,float compression,float body){\n float l=max(.0,d);\n float k=l*l;\n vec3 blue=vec3(.001,.021,.047)*body+vec3(.084*k*k,.498*k+.142*l,.705*l+.368*k);\n vec3 violet=vec3(.054,.004,.245)*body+vec3(.389*k+.047*l,.062*l+.096*k*k,1.39*l+1.03*k);\n return mix(blue,violet,compression);\n}\n// Thin hot tracers and entrained droplets, advected with the gas.\nfloat motes(vec2 q,float density,float speed,float seed){\n vec2 uvv=q*density;\n float sparkle=0.;\n for(int i=0;i<2;i++){\n   vec2 cell=floor(uvv);\n   if(i==1){cell.x-=sign(.5-fract(uvv.x));}\n   vec4 h=textureLod(noiseTex,(cell+vec2(13.,seed)+.5)/256.,0.);\n   vec2 delta=uvv-(cell+.11+.78*h.xy);\n   float gleam=sq(h.b);\n   vec2 v=vec2(.057+speed*.41*gleam,.023+.037*h.w);\n   float rad=dot(delta/v,delta/v);\n   sparkle+=exp(-rad*1.86)*gleam*(.66+.76*h.w);\n }\n return sparkle;\n}\n// Cross-sectional area integrated along the duct. Transport by swept volume\n// keeps the core faster in a narrow throat and slower in the bell.\nfloat widening(float x,float a,float b){\n float t=sat((x-a)/(b-a));\n return (b-a)*t*t*t*(1.-.5*t)+max(x-b,0.);\n}\nfloat runnerVolume(float n){\n return .18*(n-.8283)+.026*widening(n,.855,1.02)+.068*widening(n,1.44,1.92)\n        -.060*widening(n,1.842,2.304)-.355*widening(.8283-n,0.,.478);\n}\n// Sample a closed path through the turbulence field so three successive\n// charges have different detail and precisely join on the next revolution.\nvec3 wind(vec2 q,float radius,float seed){\n vec2 a=radius*dir(q.x*(TAU/3.));\n return vec3(a.x,q.y,a.y+seed);\n}\nvec4 streamDetail(vec3 p){\n vec2 low=noise2(p);\n vec2 v=.51*low+.242*noise2(p*2.)+.143*noise2(p*4.)+.074*noise2(p*8.)+.031*noise2(p*16.);\n return vec4(v,1.-S(.002,.114,abs(v.y-.483)),1.-S(.002,.098,abs(v.x-.53)));\n}\nvec4 runners(vec2 p,float side,float duct){\n bool inlet=side<0.;\n vec4 throat=inlet?inletFlow:outletFlow;\n vec4 wake=inlet?inletWake:outletWake;\n float n=-p.x;\n vec2 state=passage(throat,inlet?inletWave:outletWave,wake,n);\n float scale=inlet?portScale.x:portScale.y;\n float depth=max(.8283-n,0.);\n float lip=S(1.806,2.054,n);\n float beyond=1.-S(1.78,2.539,n);\n float moving=flowLight(state.y);\n float release=S(.305,.685,state.y);\n float speed=abs(state.y)/(.18+.091*S(.885,1.91,n));\n float uncover=throat.z;\n float neck=exp(-sq((n-.826)/.178));\n float within=S(.0,.456,depth);\n float steer=throat.w*S(.01,.158,uncover)*neck;\n float center=portAxis(n)+.337*S(.0,.676,depth)+.081*steer;\n float ambientWidth=mix(.119,.176,release)+.034*sin(7.*n+now*TAU/4.8);\n float width=(portRadius(n)+.183*within+ambientWidth*S(1.813,2.611,n))*(1.-.43*(1.-uncover)*neck);\n float band=(abs(p.y)-center)/width;\n float station=runnerVolume(n)*scale;\n float ticket=side*state.x-station;\n float radius=(inlet?12.9:19.6);\n float clock=now*TAU/14.4;\n float plume=lip*.451+.176+.475*within;\n // Shear rolls the core into the slow boundary layer. Residual vortices\n // circulate in the trapped charge even while through-flow is zero.\n ticket+=side*(.003+.014*moving)*min(1.4,band*band);\n float rest=1.-S(.016,.174,abs(state.y));\n float curl=(.041+.117*plume)*sin(clock*3.+p.x*10.+side);\n // Slow tumbling in the stagnant pockets dies away as the moving core reforms.\n curl+=rest*(.109*sin(n*7.8+clock*6.)+.048*sin(11.*n-clock*9.))*mix(.54,1.,lip);\n ticket+=rest*.0026*sin(5.27*band+clock*6.+n*9.);\n vec2 lane=vec2(ticket,2.197*band+curl);\n float seed=inlet?6.71:17.42;\n vec3 base=wind(lane,radius,seed);\n vec2 a=noise2(base*vec3(1.,.61,1.))-.5;\n vec2 b=noise2(base*2.+vec3(a*1.47,seed+.19*sin(clock*3.)))-.5;\n vec2 bend=(a*1.19+.57*b)*plume;\n vec2 v=lane+bend*vec2(3./(radius*TAU),1.);\n vec3 sw=wind(v,radius,seed+8.02);\n sw+=.154*plume*vec3(noise2(sw*3.)-.5,0.);\n vec4 f=streamDetail(sw);\n float filaments=sq(sat(1.-abs(f.y-.463)*10.4));\n float textureV=pow(sat(1.78*f.x-.424),2.48)+.119*f.z+.072*f.w+.16*filaments;\n float hair=v.y+f.y*.126+.139*sin(1.54*lane.y+ticket*(TAU*25./3.));\n float ribbon=pow(abs(sin(hair*9.85)),17.)*.47+pow(abs(sin(hair*4.73+1.31)),37.)*.8;\n float thin=pow(sat(1.-abs(f.y-.525)*16.),2.);\n textureV+=.173*thin;\n float veins=pow(.5+.5*sin(v.y*16.+f.y*6.),6.)*.38+.74;\n float core=band+.156*a.x+.076*plume*b.y;\n float envelope=exp(-sq(core*1.27))*(1.-S(.77,1.24+lip*.67,abs(band)));\n float stripe=sq(sat(1.-abs(core)));\n float grad=(.046+textureV*veins)*envelope+.102*stripe;\n float run=sat(speed*.76);\n float line=band+.061*b.y+.093*lip*a.x;\n float dots=motes(vec2(ticket*(256./3.),2.57*line),1.,run*(1.69+.31*lip)+.44*release,7.);\n dots+=.313*motes(vec2(ticket*(512./3.),4.287*band+.132*a.x),1.,run*1.14+.42*release,11.);\n vec3 flux;\n if(inlet){\n   float pull=flowLight(max(0.,state.y));\n   float backwash=sat(-state.y/.045);\n   float light=.165+.825*pull+.271*backwash;\n   float brisk=light*(.624+1.05*light);\n   flux=air(grad*(.51+.80*light),0.,.237+.56*light);\n   flux+=(.042+.398*textureV)*LIT*brisk*envelope*(.385+.61*stripe);\n   flux+=vec3(.39,1.14,1.68)*dots*1.68*envelope*brisk*run;\n   flux+=vec3(.086,.516,.98)*ribbon*envelope*textureV*(.37+1.06*light);\n   flux+=vec3(.069,.215,.36)*backwash*grad*(.28+neck*.72);\n   flux*=mix(.504,1.,sat(pull*1.67+.68*backwash));\n   flux*=mix(.228+.51*sat(pull+.74*backwash),1.,1.-lip);\n }else{\n   // The newly released, incandescent gas travels *with* the front. Older\n   // gas already farther down the exhaust is swept out in front of it.\n   float age=cycle((ticket-.24)*TAU)/TAU+.24;\n   float packet=S(-.025,.019,age)*(1.-S(.066,.37,age));\n   float pulse=packet*moving;\n   float hotHead=pulse*(.58+.42*release);\n   float light=.117+moving*(.503+.649*moving)+.127*release;\n   light*=1.-.21*lip;\n   flux=vec3(.311,.283,.259)*grad*light;\n   flux+=EMBER*(.018+.197*grad)*sq(light)*textureV*envelope;\n   flux+=vec3(1.58,.231,.011)*hotHead*grad*(.72+.47*textureV);\n   flux+=vec3(.614,.164,.018)*hotHead*filaments*envelope;\n   float sparks=(.024+run)*(.20+.517*moving+1.03*pulse);\n   flux+=vec3(4.49,1.12,.092)*dots*sparks*envelope;\n   flux*=mix(.075+.587*moving,1.,1.-lip);\n }\n float occlude=mix(.158+.842*S(.0,.061,duct),1.,lip);\n // The shadow of the actual liner ends at the chamber mouth.\n occlude=mix(occlude,1.,1.-S(.768,.861,n));\n vec3 tube=vec3(.009,.011,.015)*(.78+.35*f.x);\n tube+=.017*vec3(.57,.64,.77)*sat(1.-abs(band));\n float rim=1.-S(.96,1.63,abs(band));\n tube*=1.-S(.75,1.01,abs(band));\n vec3 c=(tube*(1.-lip)+flux*mix(1.,beyond*envelope,lip)*rim)*occlude;\n // Fade to the outside of the flare at its actual machined edges.\n c*=1.-S(1.71,1.84,n)*S(.966,1.031+1.02*S(1.889,2.12,n),abs(band));\n return vec4(c,clamp(envelope*(.34+.52*moving),0.,.87));\n}\nfloat discharge(vec2 p,float phase,float at,float side){\n float u=phase-at;\n float k=exp(-sq((u-.012)*31.));\n vec2 delta=p-vec2(.855,.128*side);\n float len=.11+.046*S(-.025,.021,u);\n float v=-delta.x/len;\n float wiggle=rn(vec2(v*8.,floor(u*183.)+side))-.5;\n float path=delta.y+side*.077*v+.044*wiggle*v+.016*(rn(vec2(v*25.,floor(u*283.)))-.5);\n float arc=(.27*exp(-abs(path)*143.)+5.87*exp(-abs(path)*544.))*(1.-S(.79,1.12,v));\n float glint=exp(-length(delta)*51.)+exp(-length(delta*vec2(1.1,7.))*18.)*.26;\n return k*(glint*3.57+arc*2.14);\n}\nvec3 chamber(vec2 p,vec2 m,float phi,float d,float r){\n vec2 face=rot(m,-phi);\n float s=face.y;\n float u=s-.173*sin(2.*phi);\n float thick=d+r;\n float wall=(r-d)*.5;\n float eff=1.-S(.59,1.63,phi);\n float squeezing=1.-S(.014,.71,abs(phi));\n float shift=sin(phi);\n float swirlA=sin(phi*1.88),swirlB=cos(phi*2.);\n float compression=S(-1.36,-.468,phi);\n float cold=1.-S(-.2,.08,phi);\n float eddy=mix(.90,.56,cold);\n vec2 v=vec2(u,wall*(1.+1.42*squeezing));\n // The larger eddies roll along the moving flank. The small curls stay in their wake.\n v=swirl(v,vec2(.288+.15*swirlA,.036),.262,eddy*(1.4*swirlB+1.16*swirlA-1.57));\n v=swirl(v,vec2(-.236+.11*swirlA,-.051),.239,eddy*(-1.78*swirlA+1.22));\n v=swirl(v,vec2(.076-.07*swirlA,.146),.122,eddy*(1.62*swirlA+1.54));\n // Draw the chamber eddies from the filling jet and accelerate the exhaust\n // toward its throat. Only the face connected to that opening responds.\n float dischargeFlow=S(1.57,2.44,phi);\n float vent=1.-S(.11,.852,length(vec2(p.x+.81,abs(p.y)-.548)));\n float uptake=S(-PI,-1.61,phi)*(1.-S(-1.61,-1.23,phi));\n float emptying=S(1.26,2.86,phi)*(1.-S(2.86,PI,phi));\n float directional=vent*(.179*uptake+.21*emptying);\n v.x-=directional;\n float advect=sin(phi)*-.73+cos(phi)*1.1-phi*.66;\n vec2 gas=v*vec2(3.38-.74*cold,5.75+.58*cold)+vec2(advect,.614*sin(2.*phi));\n gas.x-=.62*S(-2.84,-1.4,phi)+.47*dischargeFlow;\n float z=4.+1.27*sin(phi)-1.154*cos(phi)+.34*sin(now*TAU/14.4);\n vec2 curl=turbulence(gas,z);\n vec2 m1=mix(gas,curl,vec2(.91,.59)-cold*vec2(.144,.153));\n m1+=.08*(noise2(vec3(m1*6.,z*1.1))-.5);\n vec4 n=structure(m1,z+2.74);\n vec4 silk=structure(m1*1.53+gas*.71,z*.77+1.);\n vec2 wave=vec2(v.x*2.57+advect*.97,v.y*9.48+.52*sin(2.*phi));\n vec2 fibers=wave+1.23*(noise2(vec3(gas*1.22,z))-.5)+.59*(noise2(vec3(m1*1.982,z*1.52))-.5);\n vec4 wisp=structure(fibers,z+4.22);\n float jet=sat(1.-abs(wisp.x-.461)*5.29);\n float filament=pow(jet,4.);\n float plume=.671*n.x+.217*silk.x+.112*wisp.y;\n float brightness=pow(sat(2.18*plume-.617),2.23);\n float clouds=brightness*(.63+.61*wisp.y)+.048*n.z+.091*silk.z*n.z+.201*wisp.z*jet;\n float flow=1.-S(.154,.804,abs(u));\n float smoke=.026+clouds*1.26+.115*filament;\n float a=(.068+clouds*1.58+.146*filament)*(.62+.696*flow);\n a+=.082*pow(sat(1.-abs(n.y-.54)*13.),2.);\n a+=.267*compression+.092*squeezing;\n float vort=pow(1.-sat(abs(n.y-.479)*6.48),2.);\n \n float aspiration=S(-3.1415,-2.439,phi);\n float vapor=(a+vort*.113)*(.716+.331*squeezing+.232*compression);\n vapor=mix(vapor,1.46*tanh(.956*vapor),.62*compression);\n vec3 airMix=air(vapor,compression,.77+.31*compression);\n airMix=mix(vec3(.041,.045,.054)*smoke,airMix,aspiration);\n vec3 fog=smoke*mix(vec3(.182,.146,.123),vec3(.155,.163,.18),S(1.89,2.936,phi));\n float embers=1.-S(.64,2.51,phi);\n fog+=vec3(.25,.051,.0042)*pow(sat(1.39*plume-.15),4.)*embers;\n float motesL=motes(v-vec2(shift*.365,.12*swirlA),17.,.195,51.);\n motesL+=.24*motes(.75*v-vec2(shift*.51,.15*swirlA),31.,.315,7.);\n fog+=motesL*vec3(4.24,1.05,.068)*embers*1.03;\n airMix+=motesL*mix(vec3(.132,.68,1.15),vec3(.883,.47,2.42),compression)*.729*aspiration;\n // Two staggered ignition kernels drive a wrinkled flame front through the compressed charge.\n float p1=length((p-vec2(.86,.128))*vec2(1.65,1.));\n float p2=length((p-vec2(.86,-.128))*vec2(1.65,1.));\n float advance=min(p1-3.26*(phi+.114),p2-3.12*(phi+.043));\n advance+=.171*(.54-plume)*S(-.14,.164,phi);\n float ignited=1.-S(-.045,.039,advance);\n float front=exp(-abs(advance)*24.)*S(-.12,-.062,phi);\n float hot=.093+(.854+flow*.234)*S(.212,.837,plume-.072*n.z+.059*silk.y);\n hot+=.238*jet*wisp.z+.099*filament;\n hot+=.192*pow(sat(1.-abs(n.y-.48)*9.73),3.);\n hot+=.104*n.z*silk.x+.107*silk.w*n.y;\n hot*=.734+.339*flow;\n hot+=.212*exp(-sq((phi-.115)*3.56));\n hot+=(.32*silk.z+.47)*front;\n float life=1.-S(.62,1.67,phi);\n hot*=.33+.70*life;\n vec3 flame=spectre(hot)*(1.-S(.921,1.785,phi));\n flame+=motesL*vec3(2.8,1.44,.363)*.89;\n vec3 residual=mix(fog,flame,1.-S(1.05,1.77,phi));\n residual+=vec3(2.35,1.59,.37)*front;\n residual+=vec3(.892,.021,.0006)*.069*eff;\n residual*=1.-.54*S(2.2,PI,phi);\n vec3 charge=mix(airMix,residual,ignited);\n charge=mix(vec3(.018,.023,.03),charge,1.-S(2.943,PI,abs(phi)));\n float w=min(r,d);\n float shadow=(.176+.824*S(-.003,.095,r))*(.18+.82*S(-.003,.086,d));\n float liner=.12*exp(-abs(w-.013)*158.)+.061*exp(-abs(w-.024)*246.);\n float bottom=.41+.59*S(.0,.161,thick);\n vec3 arc=vec3(0.);\n if(abs(phi)<.3&&p.x>.48){\n   float electric=discharge(p,phi,-.116,1.)+discharge(p,phi,-.047,-1.);\n   arc=vec3(2.,3.8,6.31)*electric+vec3(.22,.275,.51)*exp(-p1*8.)*exp(-sq((phi+.091)*17.));\n }\n return charge*(shadow+liner)*(bottom+.52*squeezing)+vec3(.008,.010,.017)*(.4+.69*shadow)+arc;\n}\nvoid main(){\n vec2 p=(uv-.5)*span+mid;\n float yy=abs(p.y);\n float x=-p.x;\n vec3 col=vec3(0.);\n float duct=portDist(p);\n bool runner=x>.301&&x<2.59&&abs(yy-portAxis(x))<.605+.207*S(1.748,2.6,x)&&yy>.22;\n bool inside=abs(p.x)<.894 && abs(p.y)<1.155 && length(p/vec2(.904,1.205))<1.075;\n if(!inside&&x<1.891&&duct>.004){result=vec4(0.);return;}\n if(!runner&&!inside){result=vec4(0.);return;}\n vec2 m=p+E*dir(3.*turn);\n float rho=length(m);\n if(rho<.572){result=vec4(0.);return;}\n float b=texture(caseN,p/CASE+.5).w;\n float r=texture(rotorN,rot(m,-turn)/ROT+.5).w;\n if((r<-.004&&rho<1.)||(x<1.891 && b<-.004)){result=vec4(0.);return;}\n float a=atan(m.y,m.x+.0000001)-turn;\n float phi=cycle(turn+(floor(a/THIRD)+.5)*THIRD);\n float side=sign(p.y);\n if(inside)col=chamber(p,m,phi,b,r);\n if(runner){\n   float y=yy-.552;\n   float wall=.8283-.303*y-.68*y*y;\n   float bore=S(wall-.061,wall+.037,x)*(1.-S(.106,.178,abs(y)));\n   if(!inside)bore=1.;\n   float attached=S(1.14,1.34,side*phi);\n   vec4 tube=runners(p,side,-duct);\n   vec4 gate=side<0.?inletFlow:outletFlow;\n   float carry=flowLight(gate.y);\n   float entry=S(.345,.797,x)*tube.a*attached*carry;\n   float blend=mix(entry,1.,bore);\n   float seal=S(-.002,.054,r);\n   float shadow=mix(seal,1.,S(wall-.041,wall+.035,x));\n   float gap=1.-S(wall+.005,wall+.076,x);\n   float seat=1.-gap*(1.-seal)*.82;\n   col=mix(col,tube.rgb*shadow*seat,blend);\n }\n result=vec4(col,1.);\n}\n", "common": "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nin vec2 uv;\nlayout(location=0) out vec4 result;\nuniform vec2 dim;\nuniform vec2 span;\nuniform vec2 mid;\nuniform float turn;\nuniform float now;\nuniform sampler2D noiseTex;\nconst float PI=3.14159265358979;\nconst float TAU=6.283185307179586;\nconst float THIRD=2.094395102393195;\nconst float E=.145;\nconst vec2 CASE=vec2(4.5,3.05);\nconst vec2 ROT=vec2(2.04);\nconst vec2 HUB=vec2(.68);\nconst vec2 KEY=vec2(.31);\nconst float PERIOD=4.8;\n#define S(a,b,x) smoothstep(a,b,x)\n#define sat(x) clamp(x,0.,1.)\nfloat sq(float x){return x*x;}\nvec2 dir(float a){return vec2(cos(a),sin(a));}\nvec2 perp(vec2 v){return vec2(-v.y,v.x);}\nvec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}\nfloat cycle(float angle){return angle-TAU*floor(.5+angle/TAU);}\nfloat box(vec2 p,vec2 s){vec2 q=abs(p)-s;return min(max(q.x,q.y),0.)+length(max(q,0.));}\nfloat roundBox(vec2 p,vec2 b,float r){return box(p,b-r)-r;}\nfloat smin(float d1,float d2,float k){float h=max(k-abs(d1-d2),0.)/k;return min(d1,d2)-h*h*k*.25;}\nfloat hex(vec2 p,float r){p=abs(p);return max(.8660254*p.x+.5*p.y,p.y)-r;}\nfloat hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}\nfloat rn(vec2 p){return textureLod(noiseTex,(p+.5)/256.,0.).x;}\nfloat hWall(vec2 p) {\n p=abs(p);\n float a=atan(p.y,p.x+.0000001);\n for(int i=0;i<6;i++){\n   vec2 m=dir(a),n=E*dir(a*3.),g=perp(m-3.*n);\n   vec2 w=p-m+n;\n   a=clamp(a+clamp(dot(w,g)/max(dot(g,g)+dot(w,m-9.*n),.27),-.32,.32),0.,PI*.5);\n }\n vec2 r=dir(a)-E*dir(3.*a);\n vec2 h=normalize(dir(a)-3.*E*dir(3.*a));\n return dot(p-r,h);\n}\nfloat portAxis(float x){return .552+.210*S(.817,1.756,x);}\nfloat portRadius(float x){return .090+.013*S(.855,1.02,x)+.034*S(1.44,1.92,x);}\nfloat portDist(vec2 p){float x=-p.x;return max(abs(abs(p.y)-portAxis(x))-portRadius(x),.71-x);}\nfloat plugAxis(float x){return .128+.147*(x-.86);}\nfloat blade(float y){\n float h=.1985;\n float r=.5*h+.375/h;\n float flank=.5+h-r+sqrt(max(0.,r*r-y*y));\n float pocket=.092*(1.-S(.09,.503,abs(y)));\n return flank-pocket;\n}\nfloat rotorDist(vec2 p,float phi){\n vec2 r=rot(p,-phi);\n return (r.x-blade(r.y))*(1.-.14*r.y*r.y);\n}\nfloat luma(vec3 v){return dot(v,vec3(.2126,.7152,.0722));}\n\n// Flux, transported volume and exposed section are sampled on the same\n// kinematic clock for the fluid, particles and the light they cast.\nuniform vec4 inletFlow,outletFlow,inletWake,outletWake;\nuniform vec4 inletWave,outletWave;\nuniform vec2 portScale;\nvec2 passage(vec4 mainFlow,vec4 wave,vec4 wake,float station){\n float x=3.*sat((station-.828)/1.064);\n vec2 tube=x<1.?mix(mainFlow.xy,wave.xy,x):\n            x<2.?mix(wave.xy,wave.zw,x-1.):mix(wave.zw,wake.xy,x-2.);\n return mix(tube,wake.zw,S(1.868,2.433,station));\n}\nfloat flowLight(float rate){\n return sqrt(sat(abs(rate)*3.09));\n}\n", "bake": "uniform sampler2D relief;\nlayout(location=1) out vec4 base;\nvec4 fetch(vec2 p){return textureLod(relief,p,0.);}\nvoid main(){\n vec2 pixel=1./dim;\n vec4 part=fetch(uv);\n float h=part.x;\n vec2 p=(uv-.5)*span;\n float dist=part.w;\n int mat=int(part.z+.5);\n vec3 tint=vec3(.932,.957,1.);\n float rough=.29,grain=.06,brushed=.06;\n vec2 axis=vec2(p.x,p.y);\n float r=length(p);\n float a=atan(p.y,p.x+.0000001);\n vec2 radial=vec2(a,r);\n if(mat==0){rough=.315;axis=rot(p,-.46);grain=.093;brushed=.064;}\n if(mat==1){tint=vec3(.852,.90,.957);rough=.188;axis=radial;}\n if(mat==2){tint=vec3(.27,.32,.4);rough=.342;grain=.125;}\n if(mat==3){tint=vec3(.59,.66,.72);rough=.235;axis=radial;grain=.09;}\n if(mat==4){tint=vec3(1.,.515,.173);rough=.28;axis=radial;grain=.07;}\n if(mat==5){tint=vec3(.88,.425,.19);rough=.248;axis=p.yx;}\n if(mat==6){tint=vec3(.145,.161,.193);rough=.441;grain=.19;brushed=.02;}\n if(mat==7){tint=vec3(1.,.97,.91);rough=.85;grain=.019;brushed=.008;}\n if(mat==8){tint=vec3(.21,.22,.24);rough=.62;grain=.08;brushed=0.;}\n if(mat==9){tint=vec3(.8,.84,.9);rough=.197;axis=p.yx;}\n if(mat==10){tint=vec3(.284,.332,.401);rough=.28;grain=.12;axis=radial;}\n if(mat==11){rough=.244;axis=radial;brushed=.115;}\n if(mat==12){tint=vec3(.49,.537,.598);rough=.242;axis=rot(p,-.78);}\n if(mat==13){tint=vec3(.331,.376,.47);rough=.326;axis=rot(p,.36);grain=.096;brushed=.095;}\n if(dist>0.){\n   result=vec4(0.,0.,.3,dist);\n   base=vec4(.05,.05,.05,.5);\n   return;\n }\n // Scratched, directionally brushed metal. A cut edge on every seat picks up a second strip light.\n float lines=rn(axis*vec2(8.,682.))*.7+rn(axis*vec2(15.,244.))*.3;\n float lathe=sin(axis.y*2311.)*.5+.5;\n float pepper=hash(gl_FragCoord.xy);\n float cut=rn(axis*vec2(19.,411.));\n float scratch=pow(S(.68,1.,cut),4.)*.17;\n float patina=rn(p*28.)*.54+rn(p*91.)*.46;\n vec2 scale=dim/span;\n vec2 grad=vec2(fetch(uv+pixel*vec2(1,0)).x-fetch(uv-pixel*vec2(1,0)).x,fetch(uv+pixel*vec2(0,1)).x-fetch(uv-pixel*vec2(0,1)).x)*.5*scale;\n grad=grad*min(1.,5.0/max(length(grad),.01));\n vec2 micro=vec2(rn(p*314.),pepper)-.5;\n grad+=micro*grain*.41+vec2(0.,lines-.5)*brushed*.59+micro*scratch;\n vec3 N=normalize(vec3(-grad,1.));\n float occlusion=0.,sh=0.;\n vec2 stepV=dir(.29+pepper*.21);\n for(int i=0;i<10;i++){\n    float maxSl=-2.;\n    vec2 ray=stepV/span;\n    float st=.0024;\n    for(int j=0;j<7;j++){\n       float dh=fetch(uv+st*ray).x;\n       maxSl=max(maxSl,(dh-h-.00064)/(st+.0019));\n       st*=1.946;\n    }\n    float occ=sat((maxSl*inversesqrt(1.+maxSl*maxSl))-.03);\n    occlusion+=occ;\n    if(dot(stepV,vec2(-.6,-.8))>.58)sh+=S(.25,1.8,maxSl);\n    stepV=mat2(.809017,.587785,-.587785,.809017)*stepV;\n }\n float ao=pow(sat(1.-.108*occlusion),1.92)*max(.19,1.-.18*sh);\n float v=part.y*(1.+grain*((pepper-.5)*2.85+(patina-.5)*.97)+brushed*((lines-.5)*3.7+(lathe-.5)*.53)+scratch);\n result=vec4(N.xy,ao,dist);\n base=vec4(sqrt(max(vec3(0),tint*v)),rough+(lines-.5)*.055+(pepper-.5)*.035);\n}\n", "parts": "// Local relief, surface response, finish, clearance. All lengths in rotor radii.\nconst float AL=0., STEEL=1., DARK=2., TITAN=3., BRASS=4., CU=5., IRON=6., CERAMIC=7., RUBBER=8., AXIAL=9., BLUED=10., TURNED=11., BOLT=12., LINEAR=13.;\nvec4 g;\nvoid solid(float d,float h,float b,float value,float mat){\n if(d<0.){\n   float f=1.-sat(-d/max(b,.00001));\n   g.xyz=vec3(h-b*f*(.71+.39*f*f),value,mat);\n }\n}\nvoid groove(float d,float h,float b,float value,float mat){\n if(d<0.)g.xyz=vec3(h,value,mat);\n else if(d<b) g.r-=b*(1.-d/b)*(.67+.51*sq(1.-d/b));\n}\nvoid ring(float r,float x,float halfw,float z,float b,float value,float mat){solid(abs(r-x)-halfw,z,b,value,mat);}\nvoid socketCap(vec2 q,float radius,float z,float spin){\n q=rot(q,spin);\n float r=length(q)/radius;\n groove((r-1.)*radius,z-.045,.13*radius,.14,IRON);\n solid((r-.931)*radius,z-.023,.074*radius,.42,TITAN);\n solid((r-.764)*radius,z-.031,.033*radius,.135,IRON);\n solid((r-.684)*radius,z+.006,radius*.113,.59,BOLT);\n \n float so=hex(q,radius*.323);\n groove(so,z-.027,radius*.047,.04,IRON);\n if(so<0.&&hex(q-vec2(.003,-.008),radius*.34)>.0)g.xyz=vec3(z-.016,.21,BLUED);\n}\nvoid sparkPlug(vec2 p,inout float edge){\n float x=(p.x-.86)*1.0107;\n float y=(abs(p.y)-plugAxis(p.x))*.98937;\n x+=.147*y;\n float a=abs(y);\n float w=.046;\n w+=.006*S(.11,.16,x);\n if(x>.084 && x<.37)w+=.003*abs(fract(46.*x)-.5)*2.;\n if(x>=.37)w=.089;\n if(x>=.417)w=.072;\n if(x>.52)w=.054;\n if(x>.60)w=.049;\n if(x>.636 && x<.875)w+=.012*sqrt(max(0.,1.-sq(2.*fract((x-.636)/.0478)-1.)));\n if(x>.875)w=.046;\n if(x>.941)w=.024;\n if(x>1.032)w=.033;\n if(x>1.086)w=.026;\n float d=roundBox(vec2(x-.561,y),vec2(.553,w),.005);\n edge=min(edge,d);\n if(d>0.)return;\n float height=-.054+sqrt(max(0.,w*w-y*y));\n if(x<.37)g.xyz=vec3(height,.86,AXIAL);\n else if(x>.52 && x<.941)g.xyz=vec3(height,.80,CERAMIC);\n else if(x>.421&&x<.514)g.xyz=vec3(.029-max(0.,a-.037)*1.65,.9,STEEL);\n else g.xyz=vec3(height,.75,AXIAL);\n if(x<.09){\n    g.xyz=vec3(-.04,.12,IRON);\n    if(a<.028)g.xyz=vec3(-.014+sqrt(max(0.,.028*.028-y*y)),.82,CERAMIC);\n    if(a<.009)g.xyz=vec3(.015,.90,CU);\n    if(a>.031)g.xyz=vec3(.005,.63,STEEL);\n }\n if(x>.092&&x<.356){\n   g.x+=.0016*cos(278.*x-23.*y);\n   g.y*=.55+.44*cos(x*278.-23.*y);\n }\n if(x>.35&&x<.42){\n   g.x+=.004*cos(237.*x);\n   if(x<.375)g.yz=vec2(.88,CU);\n }\n if(x>.410&&x<.423)g.yz=vec2(.29,IRON);\n if(x>.532&&x<.54)g.yz=vec2(.56,CU);\n if(x>.887&&x<.94&&a<.045)g.x+=.002*cos((x-.887)*110.);\n if(x>.945&&x<1.031)g.x+=.0012*sin(520.*x);\n}\n// The peripheral ports are open sections through the runners.\nvoid housing(vec2 p){\n vec2 q=abs(p);\n float x=-p.x, y=q.y;\n float d=hWall(p),r=length(p);\n float edge=d-.278;\n vec2 b0=q-vec2(.293,1.274),b1=q-vec2(.770,.982),b2=q-vec2(1.005,.563);\n if(x>0.)b2=q-vec2(1.033,.266);\n vec2 screw=length(b0)<length(b1)?b0:b1;\n if(length(b2)<length(screw))screw=b2;\n\n float sb=length(screw);\n edge=smin(edge,sb-.137,.086);\n if(p.x>0.)edge=smin(edge,roundBox(q-vec2(.993,0.),vec2(.194,.32),.075),.12);\n float a=portAxis(x), pr=portRadius(x), off=abs(y-a), channel=portDist(p);\n float flange=roundBox(vec2(x-1.201,y-a),vec2(.069,.237),.022);\n float wall=.072+.01*S(1.44,1.91,x);\n float bell=roundBox(vec2(x-1.855,y-a),vec2(.036,.225),.013);\n float runner=roundBox(vec2(x-1.392,y-a),vec2(.48,pr+wall),.017);\n float pipe=min(runner,min(bell,flange));\n edge=smin(edge,pipe,.042);\n float casing=edge;\n float openFace=d;\n if(x>.71)openFace=smin(openFace,channel,.038);\n float plugCut=max(.845-p.x,abs(y-plugAxis(p.x))-.022);\n if(p.x>.68)openFace=min(openFace,plugCut);\n edge=max(edge,-openFace);\n g=vec4(-.244,.035,IRON,edge);\n if(edge<0.){\n   solid(edge,.005,.009,.21,IRON);\n   solid(edge+.008,.029,.012,.43,DARK);\n   solid(edge+.012,.037,.006,.35,DARK);\n   solid(edge+.02,.045,.003,.24,BLUED);\n   solid(edge+.023,.065,.014,.54,LINEAR);\n   // Faced jacket, inner bore, hard coating and gasket grooves.\n   if(x<1.12 || off>.21){\n    float ds=abs(d-.151)-.064;\n    float web=.116-sb;\n    float slot=max(ds,web);\n    if(x>.75&&off<.30)slot=max(slot,.199-off);\n    if(p.x>.75&&y<.44)slot=max(slot,.415-y);\n    if(slot<.019 && d>.055 && casing<-.038){\n     float rounder=min(sb-.115,.157);\n     float trim=abs(d-.151);\n     float hole=-smin(.045-trim,rounder,.061);\n     if(x>.73)hole=-smin(-hole,off-.202,.095);\n     if(p.x>.73)hole=-smin(-hole,y-.434,.082);\n     hole=max(hole,casing+.049);\n     groove(hole,.020,.014,.28,BLUED);\n     groove(hole+.012,-.092,.004,.14,IRON);\n     if(hole<-.015){\n       float t=atan(q.y,q.x)*1.31;\n       if(abs(fract(t*5.+.27)-.5)<.042)g.xyz=vec3(-.008,.43,DARK);\n     }\n    }\n    if(casing<-.031){\n      \n      \n    }\n    if(sb<.116 && edge<-.035){\n      solid(sb-.104,.066,.005,.34,TITAN);\n      \n      socketCap(screw,.079,.068,.59+q.x*9.+q.y*3.);\n    }\n   }\n   if(x>1.105 && off<.261){\n      if(x>1.265){\n        g.xyz=vec3(.023-.023*sq((off-.125)/.1),.64,TITAN);\n        solid(runner+.013,.051,.006,.65,STEEL);\n        if(x>1.32&&x<1.783&&off>pr+.021)g.yz=vec2(.49,BLUED);\n      }\n      if(flange<0.) {\n        solid(flange,.052,.01,.65,STEEL);\n        solid(flange+.018,.059,.004,.51,DARK);\n        solid(abs(x-1.20)-.008,.06,.003,.71,CU);\n      }\n      solid(bell,.058,.009,.7,STEEL);\n      if(bell<-.013&&bell>-.020)g.y*=.43;\n      if(x>1.808&&x<1.824)g.y*=.45;\n   }\n   if(casing<-.014 && openFace<.049){\n     solid(openFace-.051,.039,.003,.16,DARK);\n     solid(openFace-.041,.053,.003,.195,BLUED);\n     solid(openFace-.034,.052,.003,.4,IRON);\n     solid(openFace-.030,.062,.005,.69,TURNED);\n     solid(openFace-.014,.055,.003,.47,BLUED);\n     solid(openFace-.009,.048,.005,.85,AL);\n     if(openFace<.006)g.x-=.016*(1.-openFace/.006);\n   }\n   if(p.x>.85&&y<.30){\n      float cut=abs(y-plugAxis(p.x));\n      if(cut<.072&&p.x>.918)groove(cut-.064,-.078,.007,.28,IRON);\n   }\n }\n if(p.x>.845)sparkPlug(p,edge);\n g.w=edge;\n}\n// Involute limits at the pitch circle for the paired 48:32 gears.\nfloat tooth(vec2 p,float n,float radius,bool inner){\n float m=2.*radius/n;\n float a=atan(p.y,p.x+.0000001);\n float r=length(p), t=abs(fract(a*n/TAU+.5)-.5)*TAU;\n float pressure=.36652;\n float base=radius*cos(pressure);\n float v=acos(min(1.,base/max(r,.00001)));\n float flank=(t-PI*.5+n*(tan(v)-v-tan(pressure)+pressure))*(m*.5);\n float root=radius-m*(inner?.94:1.21);\n float tip=radius+m*(inner?1.21:.94);\n float df=(inner?-flank:flank)*cos(pressure);\n float dr=inner?tip-r:r-root;\n float dt=inner?root-r:r-tip;\n return smin(-smin(-df,-dt,.0027),dr,.005);\n}\nvoid rotor(vec2 p){\n float a=atan(p.y,p.x+.0000001),r=length(p);\n float f=THIRD*floor(a/THIRD)+PI/3.;\n vec2 q=rot(p,-f);\n vec2 u=rot(p,-THIRD*floor(a/THIRD+.5));\n u.y=abs(u.y);\n float d=rotorDist(p,f);\n float w=tooth(p,48.,3.*E,true);\n float edge=max(d,w);\n g=vec4(-.152,.04,IRON,edge);\n if(edge>=0.)return;\n float side=-d;\n solid(d,.004,.007,.5,DARK);\n solid(d+.009,.041,.012,.81,STEEL);\n solid(d+.026,.059,.006,.86,AL);\n // Contoured flame recess, side-seal rail and its isolation groove.\n float seal=side-.040;\n groove(abs(seal)-.005,.045,.0023,.165,IRON);\n ring(seal,0.,.0028,.059,.001,.77,BRASS);\n solid(d+.055,.073,.009,.81,AL);\n if(side>.069&&r>.537)g.yz=vec2(.72,AL);\n if(side>.078&&r>.545)g.x+=.0009*(1.-S(.078,.096,side));\n // Machined triangular windows for the three counterweight webs.\n vec2 k=vec2(u.x,u.y);\n \n float flank=smin((.826-k.x)*.73-k.y*.752,k.x-.592,.087);\n float opening=-smin(flank, .816-k.x,.091);\n opening=-smin(-opening,r-.592,.035);\n if(opening<.046){\n    groove(opening-.025,.052,.012,.41,TITAN);\n    groove(opening-.013,.043,.004,.31,STEEL);\n    groove(opening,-.021,.014,.33,BLUED);\n    if(opening<-.003){\n       float f=-opening;\n       g.xyz=vec3(-.025,.28,BLUED);\n       if(f<.019)g.xyz=vec3(.028-f*2.83,.45,TITAN);\n       if(f>.019)g.xyz=vec3(-.066,.12,IRON);\n    }\n }\n if(k.x>.813){\n   float pin=length(k-vec2(.885,0.));\n   float ss=max(.888-k.x,k.y-.021);\n   groove(ss,.046,.003,.13,IRON);\n   solid(max(.882-k.x,k.y-.0115),.065,.003,.84,STEEL);\n   if(k.x>.957)solid(max(.957-k.x,k.y-.0115),.065,.003,.87,BRASS);\n   groove(pin-.048,.024,.004,.14,IRON);\n   solid(pin-.038,.069,.006,.66,BOLT);\n   ring(pin,.026,.002,.067,.001,.28,BRASS);\n   groove(pin-.009,.056,.002,.24,IRON);\n }\n // Oil-control rings and the internal gear.\n if(r<.552){\n   solid(r-.552,.070,.003,.84,TURNED);\n   groove(abs(r-.54)-.005,.046,.003,.12,IRON);\n   ring(r,.526,.007,.077,.003,.66,BRASS);\n   solid(r-.516,.042,.006,.22,DARK);\n   solid(r-.509,.058,.003,.77,TURNED);\n   solid(r-.498,.054,.004,.27,BLUED);\n   solid(r-.487,.062,.004,.75,TITAN);\n   if(r<.466){\n     solid(w,.055,.0036,.62,STEEL);\n     if(w>-.0054)g.x-=.0035*(1.-sat(-w/.0054));\n   }\n }\n}\nvoid pinion(vec2 p){\n float a=atan(p.y,p.x+.0000001),r=length(p);\n float d=tooth(p,32.,2.*E,false);\n g=vec4(-.145,.03,IRON,d);\n if(d>=0.)return;\n solid(d,.055,.0038,.93,BRASS);\n solid(r-.258,.066,.004,.73,BRASS);\n groove(abs(r-.247)-.002,.060,.001,.28,CU);\n solid(r-.237,.068,.003,.78,BRASS);\n vec2 l=rot(p,-floor(a*8./TAU+.5)*TAU/8.);\n float h=length(l-vec2(.198,0.));\n groove(h-.030,-.031,.004,.08,IRON);\n if(h>.022&&h<.030)g.xyz=vec3(.039+(.026-h)*1.5,.36,CU);\n if(h<.022)g.y*=.47;\n solid(r-.161,.077,.008,.8,STEEL);\n groove(abs(r-.15)-.004,.056,.002,.2,IRON);\n solid(r-.142,.079,.003,.8,TURNED);\n solid(r-.133,.033,.003,.15,IRON);\n}\nvoid shaft(vec2 p){\n float r=length(p), a=atan(p.y,p.x+.0000001);\n float d=r-.127;\n g=vec4(-.01,.16,IRON,d);\n if(d>=0.)return;\n solid(d,.093,.008,.81,TURNED);\n solid(r-.109,.095,.006,.78,TITAN);\n groove(max(r-.122,roundBox(p-vec2(.107,0.),vec2(.027,.017),.004)),.078,.002,.15,IRON);\n solid(roundBox(p-vec2(.104,0.),vec2(.017,.014),.003),.098,.0025,.91,BRASS);\n groove(r-.074,.072,.003,.22,BLUED);\n solid(hex(p,.054),.106,.007,.86,BOLT);\n groove(hex(rot(p,PI/6.),.028),.073,.003,.23,IRON);\n solid(r-.019,.079,.004,.33,IRON);\n}\n", "finish": "uniform sampler2D film, bloomA, bloomB, bloomC,bloomD;\nvec3 display(vec3 c){\n // Per-channel filmic shoulder with chroma preserved below the bright core.\n vec3 x=max(vec3(0.),c);\n vec3 y=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);\n return pow(clamp(y,0.,1.),vec3(.45455));\n}\nvoid main(){\n vec2 t=vec2(uv.x,1.-uv.y);\n vec2 px=vec2(.266)/dim;\n vec3 c=vec3(0.);\n c+=sqrt(max(vec3(0.),texture(film,t+px).rgb));\n c+=sqrt(max(vec3(0.),texture(film,t-px).rgb));\n c+=sqrt(max(vec3(0.),texture(film,t+vec2(px.x,-px.y)).rgb));\n c+=sqrt(max(vec3(0.),texture(film,t-vec2(px.x,-px.y)).rgb));\n c=c*c*.0625;\n vec3 bloom=texture(bloomA,t).rgb*.029+texture(bloomB,t).rgb*.034+texture(bloomC,t).rgb*.065+texture(bloomD,t).rgb*.08;\n c+=bloom;\n vec2 p=(t-.5)*span+mid;\n float phase=cycle(3.*turn+PI);\n float x=p.x-.853;\n float gleam=exp(-sq((phase+.305)*9.6)-abs(p.y-.128)*87.);\n gleam+=exp(-sq((phase+.094)*10.3)-abs(p.y+.128)*87.);\n c+=vec3(.251,.589,1.49)*gleam*exp(-abs(x)*4.88);\n c+=vec3(.105,.18,.47)*gleam*exp(-abs(x)*1.832-abs(abs(p.y)-.128)*422.);\n \n vec2 v=(t-.5);\n float vign=1.-.5*dot(v,v);\n vec3 color=display(c*.825*vign);\n float grit=(hash(gl_FragCoord.xy)-.5)*.013;\n result=vec4(color+grit,1.);\n}\n"};
+const query=new URLSearchParams(location.search);
+const sample=query.has('frame');
+const dprLimit=sample?3:2;
+const twoPi=Math.PI*2;
+const duration=14.4;
+// Unit radius, unit axial depth. Time zero in the tables is the smallest
+// chamber at the port waist. Both mass integrals are continuous over each turn.
+const Ecc=.145, stepAngle=twoPi/3, sector=stepAngle/2;
+const cycleStart=(1/6-.102)*duration;
+const strokePeriod=duration/3;
+function shaft(t){
+ const a=twoPi*(t/duration+.102);
+ return [a-.086*Math.sin(3*a),twoPi/duration*(1-.258*Math.cos(3*a))];
+}
+function buildTransport(intake){
+ const N=1920, dt=strokePeriod/N, strips=27;
+ const displacement=3*Math.sqrt(3)*Ecc;
+ const smooth=(a,b,x)=>{let u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u)};
+ // Sample the real mouths in the housing, including their rounded approach.
+ const aperture=Array.from({length:strips},(_,i)=>{
+   const u=2*(i+.5)/strips-1;
+   let lo=Math.PI/2,hi=Math.PI;
+   for(let k=0;k<27;k++){
+     const b=(lo+hi)/2,x=-Math.cos(b)+Ecc*Math.cos(3*b);
+     const y=.552+.210*smooth(.817,1.756,x)+u*(.09+.013*smooth(.855,1.02,x));
+     if(Math.sin(b)-Ecc*Math.sin(3*b)>y)lo=b;else hi=b
+   }
+   const a=intake?twoPi-(lo+hi)/2:(lo+hi)/2;
+   return {a,u,x:Math.cos(a)-Ecc*Math.cos(3*a),y:Math.sin(a)-Ecc*Math.sin(3*a)};
+ });
+ const h=.1985,rad=h/2+.375/h;
+ const Q=new Float64Array(N),area=new Float64Array(N),offset=new Float64Array(N);
+ let pressure=1;
+ for(let i=0;i<N;i++){
+   const [normal,omega]=shaft(cycleStart+i*dt);
+   let pump=0,open=0,jet=0,position=0;
+   const cx=Ecc*Math.cos(3*normal),cy=Ecc*Math.sin(3*normal);
+   for(const p of aperture){
+     // Each strip belongs to whichever face is on this side of the passing seal.
+     const f=normal+stepAngle*Math.floor((p.a-normal+sector)/stepAngle);
+     const x=p.x-cx,y=p.y-cy;
+     const l=Math.abs(y*Math.cos(f)-x*Math.sin(f));
+     const blade=.5+h-rad+Math.sqrt(rad*rad-l*l)-.092*(1-smooth(.09,.503,l));
+     const gap=(x*Math.cos(f)+y*Math.sin(f)-blade)*(1-.14*l*l);
+     const access=smooth(.008,.109,gap)/strips;
+     // Area(f) = clearance + displacement sin²(f). The signed derivative
+     // drives pumping. Late closure permits a small reversion into the inlet.
+     const rate=omega*Math.sin(2*f);
+     if(intake){
+       if(f<Math.PI)continue;
+       pump+=access*rate;
+     }else{
+       if(f>Math.PI)continue;
+       pump+=access*Math.max(0,-rate);
+       jet+=access*(1-smooth(1.92,2.31,f));
+     }
+     open+=access;
+     position+=p.u*access;
+   }
+   area[i]=open;
+   offset[i]=position/(open+.055);
+   // The hot charge vents as soon as the next face uncovers the exhaust.
+   // Release a finite volume, then let the shrinking chamber empty itself.
+   const blowdown=4.05*jet*pressure;
+   pressure*=Math.exp(-4.05*jet*dt);
+   Q[i]=displacement*(pump+.48*blowdown);
+ }
+ // The pressure disturbance takes a little time to cross the pipe.
+ // Outside, the departing gas carries its momentum beyond the outlet.
+ // Warm the periodic filters first so the seam has no start-up transient.
+ function filter(data,time){
+   const next=new Float64Array(N),a=1-Math.exp(-dt/time);
+   let v=0;
+   for(let i=0;i<3*N;i++){
+     const k=i%N;v+=a*(data[k]-v);next[k]=v
+   }
+   return next
+ }
+ const section=filter(area,.039),center=filter(offset,.023);
+ const volume=Q.reduce((sum,x)=>sum+x*dt,0);
+ function integrate(v){
+   const u=new Float64Array(N+1);
+   for(let i=0;i<N;i++)u[i+1]=u[i]+.5*dt*(v[i]+v[(i+1)%N])/volume;
+   return u
+ }
+ const travel=integrate(Q);
+ // Account for the holdup of each section, including the part carried
+ // over from the previous stroke. A unit of travel is one discharged volume.
+ function trace(rate,lag,delay){
+   const u=integrate(rate);
+   let bias=lag/strokePeriod;
+   for(let i=0;i<N;i++)bias+=(u[i]-travel[i])/N;
+   return {u,rate,bias,delay}
+ }
+ const response=intake?.031:.050,delay=intake?.018:.075;
+ const lip=filter(filter(Q,response),response);
+ const inertia=intake?.118:.238;
+ const stations=[trace(Q,0,0)];
+ for(const f of [1/3,2/3]){
+   const smoothFlow=filter(filter(Q,response*f),response*f);
+   stations.push(trace(smoothFlow,2*response*f,delay*f))
+ }
+ stations.push(trace(lip,2*response,delay));
+ stations.push(trace(filter(lip,inertia),2*response+inertia,delay));
+ const flow=new Float32Array(4),wave=new Float32Array(4),plume=new Float32Array(4);
+ function sample(t){
+   for(let k=0;k<stations.length;k++){
+     const {rate,u,bias,delay}=stations[k];
+     const elapsed=(t-delay-cycleStart)/strokePeriod,turns=Math.floor(elapsed);
+     const frame=(elapsed-turns)*N,i=Math.floor(frame),j=(i+1)%N,w=frame-i;
+     const out=k===0?flow:k<3?wave:plume;
+     const at=k===2||k===4?2:0;
+     out[at]=turns+u[i]+w*(u[i+1]-u[i])-bias;
+     out[at+1]=rate[i]+w*(rate[j]-rate[i]);
+     if(k===0){
+       flow[2]=section[i]+w*(section[j]-section[i]);
+       flow[3]=center[i]+w*(center[j]-center[i])
+     }
+   }
+ }
+ return {volume,sample,flow,wave,plume}
+}
+const induction=buildTransport(true), scavenging=buildTransport(false);
+const portScale=[1/induction.volume,1/scavenging.volume];
+
+let now=0,turn=0;
+let field,mid=[0,0],screen,flame,shine,frame,bloom,noise;
+let timer=0, paused=sample;
+function shader(type,code){
+ const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh
+}
+let vertex;
+function pass(code){
+ const pg=gl.createProgram(),frag=shader(gl.FRAGMENT_SHADER,art.common+'\n'+code);
+ gl.attachShader(pg,vertex);gl.attachShader(pg,frag);gl.linkProgram(pg);
+ if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg));
+ gl.detachShader(pg,frag);gl.deleteShader(frag);
+ const names={};
+ for(let i=gl.getProgramParameter(pg,gl.ACTIVE_UNIFORMS)-1;i>=0;--i){
+  const name=gl.getActiveUniform(pg,i).name;
+  names[name]=gl.getUniformLocation(pg,name)
+ }
+ return (dest,sources={},size=field,center=mid)=>{
+  gl.bindFramebuffer(gl.FRAMEBUFFER,dest.fb);
+  gl.viewport(0,0,dest.w,dest.h);gl.useProgram(pg);
+  if(names.dim)gl.uniform2f(names.dim,dest.w,dest.h);
+  if(names.span)gl.uniform2fv(names.span,size);
+  if(names.mid)gl.uniform2fv(names.mid,center);
+  if(names.now)gl.uniform1f(names.now,now);
+  if(names.turn)gl.uniform1f(names.turn,turn);
+  if(names.inletFlow)gl.uniform4fv(names.inletFlow,induction.flow);
+  if(names.outletFlow)gl.uniform4fv(names.outletFlow,scavenging.flow);
+  if(names.inletWave)gl.uniform4fv(names.inletWave,induction.wave);
+  if(names.outletWave)gl.uniform4fv(names.outletWave,scavenging.wave);
+  if(names.inletWake)gl.uniform4fv(names.inletWake,induction.plume);
+  if(names.outletWake)gl.uniform4fv(names.outletWake,scavenging.plume);
+  if(names.portScale)gl.uniform2fv(names.portScale,portScale);
+  let k=0;
+  function bind(name,tex){
+   if(names[name]){
+    gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.uniform1i(names[name],k++)
+   }
+  }
+  bind('noiseTex',noise);
+  for(let key in sources)bind(key,sources[key]);
+  gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+}
+function tex(w,h,format,wrap=gl.CLAMP_TO_EDGE){
+ const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
+ gl.texStorage2D(gl.TEXTURE_2D,1,format,w,h);
+ return t
+}
+function target(w,h,two=false){
+ const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+ let list=[tex(w,h,gl.RGBA16F)];
+ if(two)list.push(tex(w,h,gl.RGBA8));
+ const bufs=list.map((t,i)=>{
+  const a=gl.COLOR_ATTACHMENT0+i;
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,a,gl.TEXTURE_2D,t,0);return a
+ });
+ gl.drawBuffers(bufs);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('buffer');
+ return {fb,w,h,t:list[0],b:list[1],free(){gl.deleteFramebuffer(fb);list.forEach(t=>gl.deleteTexture(t))}}
+}
+function randomTexture(){
+ let seed=387465;
+ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>24}
+ const a=new Uint8Array(256*256*4);
+ for(let i=0;i<a.length;i+=4){a[i]=rand();a[i+2]=rand()}
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+  const i=(y*256+x)*4, j=(((y+17)&255)*256+((x+37)&255))*4;
+  a[i+1]=a[j];a[i+3]=a[j+2]
+ }
+ let t=tex(256,256,gl.RGBA8,gl.REPEAT);
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,a);return t
+}
+let cached={},bake,down,gas,metal,finish;
+function part(kind,label,x,y,d){
+ const w=Math.round(x*d),h=Math.round(y*d);
+ const cut=pass(art.parts+'\nvoid main(){'+kind+'((uv-.5)*span);result=g;}');
+ let raw=target(w,h);
+ cut(raw,{},[x,y]);
+ let work=target(w,h,true);
+ bake(work,{relief:raw.t},[x,y]);
+ raw.free();
+ cached[label+'N']=work.t;cached[label+'C']=work.b
+}
+function fit(){
+ const ar=canvas.clientWidth/canvas.clientHeight;
+ let W=canvas.clientWidth*Math.min(dprLimit,devicePixelRatio),H=W/ar;
+ const scale=sample?1:Math.min(1,Math.sqrt(2500000/(W*H)));
+ let w=Math.round(W*scale),h=Math.round(H*scale);
+ if(screen&&screen.w===w&&screen.h===h)return;
+ canvas.width=w;canvas.height=h;
+ screen={fb:null,w,h};
+ const tall=Math.max(3.227,4.53/ar);
+ field=[tall*ar,tall];mid=[-.024,.026];
+ if(frame)[flame,frame,...shine,...bloom].forEach(t=>t.free());
+ const chain=(w,h,n)=>Array.from({length:n},(_,i)=>target(Math.max(1,w>>(i+1)),Math.max(1,h>>(i+1))));
+ const boost=sample?Number(query.get("ss")||1.7):Math.max(1.20,Math.min(2.54,Math.sqrt(3930000/(w*h))));
+ flame=target(w,h);frame=target(Math.round(w*boost),Math.round(h*boost));
+ const n=Math.max(4,Math.round(Math.log2(h/36)));
+ shine=chain(w,h,n);bloom=chain(w,h,n+1);
+}
+function shrink(t,chain){for(const level of chain){down(level,{src:t.t});t=level}}
+function render(t){
+ now=(((t+.321)%duration)+duration)%duration;
+ turn=shaft(now)[0]-sector;
+ induction.sample(now);scavenging.sample(now);
+ gas(flame,{caseN:cached.caseN,rotorN:cached.rotorN});
+ shrink(flame,shine);
+ const last=shine.length-1;
+ metal(frame,{...cached,combustion:flame.t,shine1:shine[last-3].t,shine2:shine[last-1].t,shine3:shine[last].t});
+ shrink(frame,bloom);
+ finish(screen,{film:frame.t,bloomA:bloom[1].t,bloomB:bloom[last-1].t,bloomC:bloom[last].t,bloomD:bloom[last+1].t});
+}
+function start(){
+ gl.getExtension('EXT_color_buffer_float');
+ vertex=shader(gl.VERTEX_SHADER,`#version 300 es
+ out vec2 uv;
+ void main(){
+  uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+  gl_Position=vec4(uv*2.-1.,0.,1.);
+ }`);
+ noise=randomTexture();
+ bake=pass(art.bake);down=pass(art.down);gas=pass(art.gas);metal=pass(art.metal);finish=pass(art.finish);
+ fit();
+ const s=sample?1:Math.min(1,Math.max(.65,screen.h/951));
+ part('housing','case',4.5,3.05,712*s);
+ part('rotor','rotor',2.04,2.04,994*s);
+ part('pinion','hub',.68,.68,1070*s);
+ part('shaft','key',.31,.31,1180*s);
+ render(Number(query.get('frame')||0));
+ window.draw=render;window.ready=true;
+ if(!paused)timer=requestAnimationFrame(tick)
+}
+let prev=-1, clock=Number(query.get('frame')||0), movie=null;
+function tick(ms){
+ if(paused)return;
+ if(prev>=0)clock+=Math.min(.09,(ms-prev)/1000);
+ prev=ms;
+ render(clock);
+ timer=requestAnimationFrame(tick)
+}
+function pause(){
+ if(movie){if(movie.paused)movie.play();else movie.pause();return}
+ paused=!paused;cancelAnimationFrame(timer);
+ if(!paused){prev=-1;timer=requestAnimationFrame(tick)}
+}
+function useMovie(){
+ if(movie)return;
+ cancelAnimationFrame(timer);
+ movie=document.createElement('video');
+ movie.src='Apex.mp4';
+ movie.muted=true;movie.autoplay=true;movie.playsInline=true;movie.loop=true;
+ movie.disablePictureInPicture=true;
+ movie.setAttribute('aria-label',canvas.getAttribute('aria-label'));
+ movie.addEventListener('click',pause);
+ movie.addEventListener('loadedmetadata',()=>{movie.currentTime=(clock+duration)%duration;movie.play().catch(()=>{});window.ready=true},{once:true});
+ canvas.replaceWith(movie);
+}
+window.addEventListener('resize',()=>{if(!movie){fit();render(clock)}});
+document.addEventListener('visibilitychange',()=>{prev=-1});
+window.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&!e.repeat){e.preventDefault();pause()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();
+  const dt=(e.key==='ArrowLeft'?-1:1)/60;
+  if(movie){movie.pause();movie.currentTime=(movie.currentTime+duration+dt)%duration;return}
+  paused=true;cancelAnimationFrame(timer);clock+=dt;render(clock)
+ }
+ if(!e.metaKey&&e.key.toLowerCase()==='r'){clock=0;if(movie)movie.currentTime=0;else render(clock)}
+
+});
+canvas.addEventListener('click',pause);
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;useMovie()});
+if(!gl||!gl.getExtension('EXT_color_buffer_float'))useMovie();
+else {
+ try {start()}catch(error){
+    if(sample)throw error;
+    console.warn(error);useMovie()
+ }
+}
+</script>
+</body>
+</html>
